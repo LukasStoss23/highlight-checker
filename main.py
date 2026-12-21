@@ -18,7 +18,8 @@ from functools import wraps
 from pathlib import Path
 
 from dateutil import tz
-from flask import Flask, Response, g, jsonify, redirect, render_template, request, session, url_for
+from flask import (Flask, Response, g, jsonify, redirect, render_template, request,
+                   send_from_directory, session, url_for)
 
 import nba_account
 import nba_data
@@ -148,6 +149,50 @@ def login_page():
         return redirect(url_for("index"))
     return render_template("login.html", signup_open=users.signup_open(),
                            first_user=users.user_count() == 0)
+
+
+# ── App-Icon (Home-Bildschirm) ─────────────────────────────
+# Ohne Anmeldung erreichbar: Browser holen Manifest und Icons ohne Sitzungs-Cookie.
+
+_ICONS = Path(app.static_folder) / "icons"
+_MANIFEST = {
+    "name": "Highlight Checker",
+    "short_name": "Highlights",
+    "description": "Spoilerfrei direkt zu „All Possessions“",
+    "start_url": "/",
+    "scope": "/",
+    # "browser" statt "standalone": nur so läuft das Userscript (Tampermonkey bzw.
+    # Userscripts unter iOS) auf nba.com – in Home-Bildschirm-Apps laufen keine Erweiterungen.
+    "display": "browser",
+    "background_color": "#0b1020",
+    "theme_color": "#0b1020",
+    "lang": "de",
+    "icons": [
+        {"src": "/static/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any"},
+        {"src": "/static/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any"},
+        {"src": "/static/icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"},
+        {"src": "/static/icons/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "maskable"},
+    ],
+}
+
+
+@app.route("/manifest.webmanifest")
+def manifest():
+    resp = jsonify(_MANIFEST)
+    resp.mimetype = "application/manifest+json"
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
+
+
+@app.route("/apple-touch-icon.png")
+@app.route("/apple-touch-icon-precomposed.png")
+def apple_touch_icon():
+    return send_from_directory(_ICONS, "apple-touch-icon.png", max_age=86400)
+
+
+@app.route("/favicon.ico")
+def favicon():
+    return send_from_directory(_ICONS, "favicon-32.png", mimetype="image/png", max_age=86400)
 
 
 # ── Auth-API ───────────────────────────────────────────────
